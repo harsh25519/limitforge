@@ -1,4 +1,24 @@
 package dev.hkb.limitforge.core.model;
 
-public record RateLimitDecision() {
+import dev.hkb.limitforge.constants.DecisionStatus;
+
+public record RateLimitDecision(
+        Boolean allowed,
+        DecisionStatus status,
+        long remaining,
+        long retryAfterSeconds,
+        String policyName,
+        String message
+) {
+    public static RateLimitDecision allow(long remaining, String policyName){
+        return new RateLimitDecision(
+                true, DecisionStatus.ALLOWED, remaining, 0, policyName, "Request Permitted"
+        );
+    }
+
+    public static RateLimitDecision deny(long remaining, long retryAfterSeconds, String policyName){
+        return new RateLimitDecision(
+                false, DecisionStatus.REJECTED, remaining, retryAfterSeconds, policyName, "Rate limit exceeded"
+        );
+    }
 }

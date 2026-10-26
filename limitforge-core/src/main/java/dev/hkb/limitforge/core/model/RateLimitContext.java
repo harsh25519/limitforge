@@ -9,6 +9,4 @@ public record RateLimitContext(
         long cost,
         Map<String, String> metadata
 ) {
-
-
 }
