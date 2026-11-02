@@ -5,5 +5,6 @@ public enum KeyType {
     USER,
     CLIENT,
     HEADER,
-    CUSTOM
+    CUSTOM,
+    TENANT
 }

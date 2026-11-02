@@ -11,7 +11,7 @@ public record RateLimitPolicy(
         String algorithm,
         long windowMillis,
         long limit,
-        KeyType keyTpe,
+        KeyType keyType,
         List<String> paths,
         Map<String, String> metadata,
         List<String> methods,
