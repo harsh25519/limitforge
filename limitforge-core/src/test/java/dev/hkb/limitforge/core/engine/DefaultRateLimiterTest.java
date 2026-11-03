@@ -12,8 +12,14 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -81,6 +87,91 @@ class DefaultRateLimiterTest {
 
         assertTrue(decision.allowed());
         assertEquals("wildcard-policy", decision.policyName());
+    }
+
+    @Test
+    void check_uses_case_insensitive_methods_and_matches_empty_policy_configurations() {
+        RateLimitPolicy policy = policy("case-policy", "TOKEN_BUCKET", 2, 1000, List.of(), List.of("post"), 1);
+        DefaultRateLimiter limiter = new DefaultRateLimiter(new StubKeyResolver("case-user"), algorithmFactory,
+                new StubPolicyLoader(List.of(policy)));
+
+        RateLimitDecision decision = limiter.check(new RateLimitRequest("/orders", "POST", Map.of(), "127.0.0.1", "user-7", "checkout", 1));
+
+        assertTrue(decision.allowed());
+        assertEquals("case-policy", decision.policyName());
+    }
+
+    @Test
+    void check_rejects_blank_request_paths_and_methods() {
+        DefaultRateLimiter limiter = new DefaultRateLimiter(new StubKeyResolver("blank-user"), algorithmFactory,
+                new StubPolicyLoader(List.of(policy("blank-policy", "TOKEN_BUCKET", 2, 1000, List.of("/orders"), List.of("POST"), 1))));
+
+        IllegalStateException missingPath = assertThrows(IllegalStateException.class,
+                () -> limiter.check(new RateLimitRequest(" ", "POST", Map.of(), "127.0.0.1", "user-7", "checkout", 1)));
+        IllegalStateException missingMethod = assertThrows(IllegalStateException.class,
+                () -> limiter.check(new RateLimitRequest("/orders", " ", Map.of(), "127.0.0.1", "user-7", "checkout", 1)));
+
+        assertTrue(missingPath.getMessage().startsWith("No matching rate limit policy found for path:"));
+        assertTrue(missingMethod.getMessage().startsWith("No matching rate limit policy found for path: /orders"));
+    }
+
+    @Test
+    void check_rejects_duplicate_requests_for_same_key_after_limit_is_hit() {
+        RateLimitPolicy policy = policy("duplicate-policy", "TOKEN_BUCKET", 1, 1000, List.of("/checkout"), List.of("POST"), 1);
+        DefaultRateLimiter limiter = new DefaultRateLimiter(new StubKeyResolver("duplicate-key"), algorithmFactory,
+                new StubPolicyLoader(List.of(policy)));
+
+        RateLimitRequest request = new RateLimitRequest("/checkout", "POST", Map.of(), "127.0.0.1", "user-42", "checkout", 1);
+
+        RateLimitDecision first = limiter.check(request);
+        RateLimitDecision second = limiter.check(request);
+
+        assertTrue(first.allowed());
+        assertFalse(second.allowed());
+        assertEquals("duplicate-policy", second.policyName());
+    }
+
+    @Test
+    void check_handles_concurrent_duplicate_requests_without_exceeding_policy_limit() throws Exception {
+        RateLimitPolicy policy = policy("burst-policy", "TOKEN_BUCKET", 2, 1000, List.of("/burst"), List.of("POST"), 1);
+        DefaultRateLimiter limiter = new DefaultRateLimiter(new StubKeyResolver("burst-key"), algorithmFactory,
+                new StubPolicyLoader(List.of(policy)));
+
+        RateLimitRequest request = new RateLimitRequest("/burst", "POST", Map.of(), "127.0.0.1", "user-99", "burst", 1);
+
+        int threads = 20;
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger allowed = new AtomicInteger();
+        AtomicInteger denied = new AtomicInteger();
+
+        try {
+            for (int i = 0; i < threads; i++) {
+                executor.submit(() -> {
+                    try {
+                        start.await();
+                        RateLimitDecision decision = limiter.check(request);
+                        if (decision.allowed()) {
+                            allowed.incrementAndGet();
+                        } else {
+                            denied.incrementAndGet();
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new RuntimeException(e);
+                    }
+                });
+            }
+
+            start.countDown();
+            executor.shutdown();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertTrue(allowed.get() <= 2, "Expected no more than the configured burst size to be allowed");
+        assertTrue(denied.get() >= threads - 2, "Expected the remainder of concurrent requests to be denied");
     }
 
     private RateLimitPolicy policy(String id, String algorithm, long limit, long windowMillis, List<String> paths, List<String> methods, int priority) {

@@ -43,6 +43,15 @@ class AlgorithmFactoryTest {
     }
 
     @Test
+    void getStrategy_normalizes_algorithm_names_and_defaults_window_when_zero() {
+        AlgorithmFactory factory = new AlgorithmFactory(repository);
+
+        RateLimitStrategy strategy = factory.getStrategy(policy("policy-1a", " token_bucket ", 12, 0));
+
+        assertInstanceOf(TokenBucketRateLimitStrategy.class, strategy);
+    }
+
+    @Test
     void getStrategy_creates_token_bucket_strategy_for_matching_policy() {
         AlgorithmFactory factory = new AlgorithmFactory(repository);
 
