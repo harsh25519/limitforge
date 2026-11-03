@@ -3,7 +3,7 @@ package dev.hkb.limitforge.core.model;
 import dev.hkb.limitforge.constants.DecisionStatus;
 
 public record RateLimitDecision(
-        Boolean allowed,
+        boolean allowed,
         DecisionStatus status,
         long remaining,
         long retryAfterSeconds,
