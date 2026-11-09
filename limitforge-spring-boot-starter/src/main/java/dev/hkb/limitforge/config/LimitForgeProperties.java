@@ -21,6 +21,8 @@ public class LimitForgeProperties {
 
     private Map<String, Policy> policies = new HashMap<>();
 
+    private Redis redis = new Redis();
+
     public static class Policy {
         private AlgorithmType algorithm = AlgorithmType.TOKEN_BUCKET;
         private long limit = 100;
@@ -65,6 +67,22 @@ public class LimitForgeProperties {
         public void setFailureMode(FailureMode failureMode) { this.failureMode = failureMode; }
     }
 
+    public static class Redis {
+        private String host = "localhost";
+        private int port = 6379;
+        private int timeoutMs = 2000;
+        private String password;
+
+        public String getHost() { return host; }
+        public void setHost(String host) { this.host = host; }
+        public int getPort() { return port; }
+        public void setPort(int port) { this.port = port; }
+        public int getTimeoutMs() { return timeoutMs; }
+        public void setTimeoutMs(int timeoutMs) { this.timeoutMs = timeoutMs; }
+        public String getPassword() { return password; }
+        public void setPassword(String password) { this.password = password; }
+    }
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -91,5 +109,11 @@ public class LimitForgeProperties {
     }
     public void setPolicies(Map<String, Policy> policies) {
         this.policies = policies;
+    }
+    public Redis getRedis() {
+        return redis;
+    }
+    public void setRedis(Redis redis) {
+        this.redis = redis;
     }
 }
