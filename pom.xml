@@ -27,6 +27,7 @@
 	<modules>
 		<module>limitforge-core</module>
 		<module>limitforge-spring-boot-starter</module>
+		<module>limitforge-demo</module>
 	</modules>
 
 </project>

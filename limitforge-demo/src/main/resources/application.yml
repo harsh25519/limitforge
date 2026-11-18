@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: limitforge-demo
+
+limitforge:
+  enabled: true
+  storage: IN_MEMORY
+  defaults:
+    algorithm: TOKEN_BUCKET
+    limit: 2
+    refill-rate: 2
+    window: PT10S
+    key-type: IP
+    paths:
+      - /api/**
+    methods:
+      - GET
+    failure-mode: FAIL_OPEN
